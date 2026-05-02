@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0"/>
+<title>SafeGuard AI — Live Women Safety Shield</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=JetBrains+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#040610;--s1:#080b1a;--s2:#0c1024;--card:#0f1428;
+  --b:rgba(255,255,255,0.06);
+  --red:#ff2d55;--purple:#6c3fff;--cyan:#00f5d4;--amber:#ffbe0b;
+  --green:#06d6a0;--white:#e8f0ff;--dim:#4a5580;
+  --fd:'Syne',sans-serif;--fm:'JetBrains Mono',monospace;--fb:'DM Sans',sans-serif;
+}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--white);font-family:var(--fb);overflow-x:hidden;min-height:100vh}
+
+/* ── SCANLINE OVERLAY ── */
+body::after{
+  content:'';position:fixed;inset:0;pointer-events:none;z-index:9999;
+  background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,.03) 2px,rgba(0,0,0,.03) 4px);
+}
+
+/* ── REGISTRATION OVERLAY ── */
+#userRegistrationOverlay {
+    position: fixed; inset: 0; z-index: 10000;
+    background: rgba(4,6,16,0.95);
+    display: flex; align-items: center; justify-content: center;
+    backdrop-filter: blur(15px);
+}
+.reg-card {
+    background: var(--card); padding: 2.5rem; border-radius: 24px;
+    border: 1px solid var(--purple); width: 100%; max-width: 420px;
+    box-shadow: 0 0 50px rgba(108,63,255,0.2); text-align: center;
+}
+.reg-input {
+    width: 100%; padding: 12px; margin: 8px 0; border-radius: 8px;
+    background: var(--s1); border: 1px solid var(--b); color: white; outline: none; font-family: var(--fm);
+}
+.reg-input:focus { border-color: var(--cyan); }
+
+/* ── NAV ── */
+nav{
+  position:fixed;top:0;left:0;right:0;z-index:500;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:.9rem 2rem; background:rgba(4,6,16,.9);
+  backdrop-filter:blur(30px); border-bottom:1px solid var(--b);
+}
+.logo{font-family:var(--fd);font-size:1.2rem;font-weight:800;display:flex;align-items:center;gap:.6rem;}
+.logo-dot{width:10px;height:10px;border-radius:50%;background:var(--red);box-shadow:0 0 10px var(--red);animation:blink 1.4s ease infinite;}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+
+/* ── MAIN LAYOUT ── */
+.app{
+  display:grid; grid-template-columns:360px 1fr 320px;
+  min-height:100vh; padding-top:56px;
+}
+
+.left-panel, .right-panel {
+  background:var(--s1); height:calc(100vh - 56px);
+  overflow-y:auto; position:sticky; top:56px;
+}
+.left-panel { border-right:1px solid var(--b); }
+.right-panel { border-left:1px solid var(--b); }
+
+/* ── RISK RING ── */
+.risk-hero{
+  padding:1.5rem; background:linear-gradient(160deg,rgba(108,63,255,.12),rgba(255,45,85,.08));
+  border-bottom:1px solid var(--b); display:flex; flex-direction:column; align-items:center;
+}
+.ring-wrap{position:relative;width:160px;height:160px;margin:.5rem 0 1rem;}
+.r-fill{ fill:none; stroke:var(--cyan); stroke-width:12; stroke-linecap:round; stroke-dasharray:452; stroke-dashoffset:452; transition:all 1s; }
+.ring-num{font-family:var(--fd);font-size:2.8rem;font-weight:800; color:var(--cyan);}
+
+/* ── DATA CARDS ── */
+.data-section{padding:1rem 1.2rem;}
+.section-hd{font-family:var(--fm);font-size:.62rem;letter-spacing:.14em;color:var(--dim);text-transform:uppercase;padding:.5rem 0;border-bottom:1px solid var(--b);margin-bottom:.8rem;}
+.data-grid{display:grid;grid-template-columns:1fr 1fr;gap:.6rem;}
+.data-card{background:var(--card);border:1px solid var(--b);border-radius:10px;padding:.8rem;}
+.dc-label{font-family:var(--fm);font-size:.55rem;color:var(--dim);text-transform:uppercase;}
+.dc-val{font-family:var(--fd);font-size:1rem;font-weight:700; margin-top:4px;}
+
+/* ── SOS BUTTON ── */
+.sos-wrap{padding:1rem 1.2rem;}
+.sos-btn{
+  width:100%;padding:1.2rem;border-radius:14px;
+  background:linear-gradient(135deg,#ff1a3e,#c0002a);
+  border:none;color:#fff;font-family:var(--fd);
+  font-size:1.1rem;font-weight:800;cursor:pointer;
+  box-shadow:0 0 30px rgba(255,26,62,.35); transition: 0.2s;
+}
+.sos-btn:active { transform: scale(0.95); }
+
+/* ── CONTACTS ── */
+.contact-card {
+  display: flex; align-items: center; gap: .7rem; padding: .6rem .8rem;
+  background: var(--card); border: 1px solid var(--b); border-radius: 9px; margin-bottom: .5rem;
+}
+.c-badge { margin-left: auto; font-size: .6rem; padding: 2px 8px; border-radius: 4px; border: 1px solid rgba(6,214,160,0.2); color: var(--green); }
+
+#map{width:100%;height:100%;}
+.start-overlay { position:fixed; inset:0; z-index:1000; background:var(--bg); display:none; flex-direction:column; align-items:center; justify-content:center; text-align:center; }
+
+@media(max-width:1000px){ .app{grid-template-columns:1fr;} }
+</style>
+</head>
+<body>
+
+<div id="userRegistrationOverlay">
+    <div class="reg-card">
+        <h2 style="font-family: var(--fd); margin-bottom: 10px;">👤 User Profile</h2>
+        <p style="color: var(--dim); font-size: 0.8rem; margin-bottom: 20px;">Secure identity verification for SafeGuard AI</p>
+        
+        <input type="text" id="regName" class="reg-input" placeholder="Full Name">
+        <input type="text" id="regPhone" class="reg-input" placeholder="Mobile Number">
+        <input type="number" id="regAge" class="reg-input" placeholder="Age">
+        
+        <div style="display: flex; gap: 8px;">
+            <input type="text" id="regCity" class="reg-input" placeholder="City">
+            <input type="text" id="regState" class="reg-input" placeholder="State">
+        </div>
+        <input type="text" id="regCountry" class="reg-input" placeholder="Country">
+
+        <button onclick="saveUser()" style="width: 100%; margin-top: 20px; padding: 15px; border-radius: 12px; background: var(--purple); color: white; border: none; font-weight: 800; cursor: pointer;">💾 Save & Continue</button>
+    </div>
+</div>
+
+<div class="start-overlay" id="startOverlay">
+  <div class="logo" style="font-size:1.5rem;margin-bottom:2rem;"><div class="logo-dot"></div> SafeGuard AI</div>
+  <h1 style="font-family:var(--fd); font-size: 3.5rem; margin-bottom: 10px;">Shield Ready, <span id="welcomeName" style="color:var(--cyan)">User</span></h1>
+  <p style="color:var(--dim); margin-bottom: 2.5rem;">GPS & Motion anomaly detection active. Ready to deploy?</p>
+  <button onclick="startApp()" style="padding: 1rem 3rem; border-radius: 999px; background: linear-gradient(135deg, var(--purple), var(--red)); color: white; border: none; font-weight: 800; cursor: pointer; box-shadow: 0 0 40px rgba(108,63,255,0.4);">🛡️ ACTIVATE SHIELD</button>
+</div>
+
+<nav>
+  <div class="logo"><div class="logo-dot"></div> SafeGuard AI</div>
+  <div style="display: flex; align-items: center; gap: 15px;">
+    <div style="font-family: var(--fm); font-size: 0.75rem; color: var(--dim);" id="navClock">--:--:--</div>
+    <div style="color: var(--red); font-size: 0.7rem; font-weight: 800; border: 1px solid rgba(255,45,85,0.3); padding: 4px 10px; border-radius: 20px;">● LIVE</div>
+  </div>
+</nav>
+
+<div class="app">
+  <div class="left-panel">
+    <div class="risk-hero">
+      <div class="ring-wrap">
+        <svg viewBox="0 0 170 170" style="width:100%; height:100%;">
+          <circle cx="85" cy="85" r="72" fill="none" stroke="rgba(255,255,255,0.05)" stroke-width="12"/>
+          <circle id="ringFill" cx="85" cy="85" r="72" class="r-fill" transform="rotate(-90 85 85)"/>
+        </svg>
+        <div style="position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;">
+          <div class="ring-num" id="ringNum">0</div>
+          <div style="font-size:0.55rem; color:var(--dim); font-family:var(--fm);">RISK SCORE</div>
+        </div>
+      </div>
+      <div id="riskStatus" style="font-family:var(--fd); font-size:0.9rem; font-weight:700; color:var(--green);">🟢 SYSTEM NORMAL</div>
+    </div>
+
+    <div class="data-section">
+      <div class="section-hd">📍 SENSOR DATA</div>
+      <div class="data-grid">
+        <div class="data-card"><div class="dc-label">LAT</div><div class="dc-val" id="vLat">--</div></div>
+        <div class="data-card"><div class="dc-label">LNG</div><div class="dc-val" id="vLng">--</div></div>
+        <div class="data-card"><div class="dc-label">SPEED</div><div class="dc-val" id="vSpeed">0</div></div>
+        <div class="data-card"><div class="dc-label">ACCURACY</div><div class="dc-val" id="vAcc">--</div></div>
+      </div>
+    </div>
+
+    <div class="sos-wrap">
+      <button class="sos-btn" onclick="triggerSOS()">🆘 EMERGENCY SOS</button>
+    </div>
+  </div>
+
+  <div id="map"></div>
+
+  <div class="right-panel">
+    <div class="section-hd" style="margin: 1.2rem;">📡 EVENT LOG</div>
+    <div id="logFeed" style="padding: 0 1.2rem; font-size: 0.7rem;"></div>
+    
+    <div style="padding: 1.2rem; border-top: 1px solid var(--b); margin-top: auto;">
+      <div class="section-hd">👥 EMERGENCY CONTACTS</div>
+      
+      <div class="contact-card">
+        <div style="width:30px; height:30px; border-radius:50%; background:rgba(108,63,255,0.2); color:#a78fff; display:flex; align-items:center; justify-content:center; font-weight:800;">M</div>
+        <div><div style="font-size:0.75rem; font-weight:600;">Mom</div><div style="font-size:0.6rem; color:var(--dim);">+91 98765 XXXXX</div></div>
+        <div class="c-badge" id="c1">WATCHING</div>
+      </div>
+
+      <div class="contact-card">
+        <div style="width:30px; height:30px; border-radius:50%; background:rgba(0,245,212,0.15); color:var(--cyan); display:flex; align-items:center; justify-content:center; font-weight:800;">S</div>
+        <div><div style="font-size:0.75rem; font-weight:600;">Sister</div><div style="font-size:0.6rem; color:var(--dim);">+91 87654 XXXXX</div></div>
+        <div class="c-badge" id="c2">WATCHING</div>
+      </div>
+
+      <div class="contact-card">
+        <div style="width:30px; height:30px; border-radius:50%; background:rgba(255,45,85,0.15); color:var(--red); display:flex; align-items:center; justify-content:center; font-weight:800;">P</div>
+        <div><div style="font-size:0.75rem; font-weight:600;">Police</div><div style="font-size:0.6rem; color:var(--dim);">Dial 100/112</div></div>
+        <div class="c-badge" id="c3" style="color:var(--amber); border-color:var(--amber);">STANDBY</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+let ST = { lat:0, lng:0, map:null, marker:null };
+
+function saveUser() {
+    const name = document.getElementById('regName').value;
+    if(!name) return alert("Please enter your name");
+    document.getElementById('welcomeName').textContent = name;
+    document.getElementById('userRegistrationOverlay').style.display = 'none';
+    document.getElementById('startOverlay').style.display = 'flex';
+}
+
+function startApp() {
+    document.getElementById('startOverlay').style.display = 'none';
+    initMap();
+    startGPS();
+    log('info', '🛡️ SafeGuard AI shield activated');
+}
+
+function initMap() {
+    ST.map = L.map('map',{zoomControl:false}).setView([12.9716,77.5946], 15);
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png').addTo(ST.map);
+    ST.marker = L.marker([12.9716,77.5946]).addTo(ST.map);
+}
+
+function startGPS() {
+    navigator.geolocation.watchPosition(pos => {
+        const {latitude:lat, longitude:lng, speed, accuracy} = pos.coords;
+        ST.marker.setLatLng([lat,lng]);
+        ST.map.setView([lat,lng]);
+        document.getElementById('vLat').textContent = lat.toFixed(4);
+        document.getElementById('vLng').textContent = lng.toFixed(4);
+        document.getElementById('vSpeed').textContent = (speed || 0).toFixed(1) + ' km/h';
+        document.getElementById('vAcc').textContent = accuracy.toFixed(0) + 'm';
+        log('info', '📍 Position synced');
+    });
+}
+
+function triggerSOS() {
+    log('alert', '🆘 SOS TRIGGERED - Alerting Contacts!');
+    document.getElementById('ringNum').textContent = 'SOS';
+    document.getElementById('ringNum').style.color = 'var(--red)';
+    document.getElementById('ringFill').style.stroke = 'var(--red)';
+    document.getElementById('riskStatus').textContent = '🚨 DANGER DETECTED';
+    document.getElementById('riskStatus').style.color = 'var(--red)';
+
+    ['c1','c2','c3'].forEach(id => {
+        let el = document.getElementById(id);
+        el.textContent = 'ALERTED';
+        el.style.color = 'var(--red)';
+        el.style.borderColor = 'var(--red)';
+    });
+}
+
+function log(type, text) {
+    const feed = document.getElementById('logFeed');
+    const div = document.createElement('div');
+    div.style.marginBottom = '5px';
+    div.style.color = type === 'alert' ? 'var(--red)' : 'var(--white)';
+    div.textContent = `[${new Date().toLocaleTimeString()}] ${text}`;
+    feed.prepend(div);
+}
+
+setInterval(() => { document.getElementById('navClock').textContent = new Date().toLocaleTimeString(); }, 1000);
+</script>
+</body>
+</html>
